@@ -71,8 +71,16 @@ def create_datapackage(record, base_path, stderr, apikey):
     # get the datapackage (metadata)
     datapackage = dataset_to_datapackage(dataset)
 
+    filenames = set()
     for cres, dres in zip(ckan_resources, datapackage.get('resources', [])):
         filename = resource_filename(dres)
+        # different names can give the same file name, e.g. a.b and a_b
+        base, ext = os.path.splitext(filename)
+        n = 0
+        while filename in filenames:
+            filename = base + str(n) + ext
+            n += 1
+        filenames.add(filename)
 
         # download the resource
         cres = \

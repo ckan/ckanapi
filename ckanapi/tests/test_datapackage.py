@@ -278,6 +278,19 @@ class TestCreateDataPackage(fake_filesystem_unittest.TestCase):
             assert re.match(r'/out/[\w-]+/(data/[\w-]+\.txt|datapackage\.json)$',
                 path), path
 
+    def test_similar_ids_get_separate_files(self):
+        directory, datapackage, _ = self._create({
+            'name': 'a',
+            'resources': [
+                {'id': i, 'format': 'txt', 'url': 'http://example.com/a'}
+                for i in ('a.b', 'a_b', 'a_b0', 'a/b')],
+            })
+        paths = [r['path'] for r in datapackage['resources']]
+        assert paths == [
+            'data/a_b.txt', 'data/a_b0.txt', 'data/a_b00.txt', 'data/a_b1.txt']
+        assert sorted(os.listdir(directory + '/data')) == [
+            'a_b.txt', 'a_b0.txt', 'a_b00.txt', 'a_b1.txt']
+
     def test_valid_names_are_unchanged(self):
         directory, _, _ = self._create({
             'name': 'data_set-1',
