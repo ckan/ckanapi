@@ -1,4 +1,5 @@
 import os
+import re
 import requests
 import json
 
@@ -14,6 +15,13 @@ DATAPACKAGE_TYPES = {  # map datastore types to datapackage types
     'numeric': 'number',
     'timestamp': 'datetime',
 }
+
+
+def _safe_name(name):
+    '''Dataset names and resource ids are chosen by the portal. Replace anything
+    that could make them point outside of the output directory.
+    '''
+    return re.sub(r'[^\w-]', '_', name)
 
 
 def create_resource(resource, filename, datapackage_dir, stderr, apikey):
@@ -47,7 +55,7 @@ def create_datapackage(record, base_path, stderr, apikey):
     # And I can't imagine anyone wants to download a copy
     # of, for example, the API base endpoint
     resource_formats_to_ignore = ['API', 'api']
-    dataset_name = record.get('name', '')
+    dataset_name = _safe_name(record.get('name', ''))
 
     datapackage_dir = os.path.join(base_path, dataset_name)
     os.makedirs(os.path.join(datapackage_dir, 'data'))
@@ -83,7 +91,7 @@ def create_datapackage(record, base_path, stderr, apikey):
 def resource_filename(dres):
     # prefer resource names from datapackage metadata, because those have been
     # made unique
-    name = dres['name']
+    name = _safe_name(dres['name'])
     ext = slugify.slugify(dres['format'])
     if name.endswith(ext):
         name = name[:-len(ext)]

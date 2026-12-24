@@ -3,8 +3,10 @@ from ckanapi.datapackage import (
     resource_filename, populate_schema_from_datastore)
 
 import unittest
+from unittest import mock
 from io import BytesIO
 import os
+import re
 from pyfakefs import fake_filesystem_unittest
 
 
@@ -245,6 +247,49 @@ class TestCreateDataPackage(fake_filesystem_unittest.TestCase):
                 u'format': u'PNG'}],
         }
         assert json_path == u'/test/test_dataset_00/datapackage.json'
+
+    def _create(self, record):
+        def get(url, **kwargs):
+            return mock.Mock(iter_content=lambda chunk_size: [url.encode()])
+        with mock.patch('ckanapi.datapackage.requests.get', get):
+            return create_datapackage(record, '/out', BytesIO(), None)
+
+    def test_names_can_not_leave_the_output_directory(self):
+        self.fs.create_dir('/out')
+        for name, resource_id in [
+                ('../a', '../../a'),
+                ('/b', '/b'),
+                ('..', '..'),
+                ('..\\c', 'c:\\c'),
+                ]:
+            self._create({
+                'name': name,
+                'resources': [{
+                    'id': resource_id,
+                    'format': 'txt',
+                    'url': 'http://example.com/a',
+                    }],
+                })
+        created = [os.path.join(d, f) for d, _, files in os.walk('/')
+            for f in files if f.endswith(('.txt', '.json'))]
+        # one data file and one datapackage.json for each dataset
+        assert len(created) == 8, created
+        for path in created:
+            assert re.match(r'/out/[\w-]+/(data/[\w-]+\.txt|datapackage\.json)$',
+                path), path
+
+    def test_valid_names_are_unchanged(self):
+        directory, _, _ = self._create({
+            'name': 'data_set-1',
+            'resources': [{
+                'id': '59f9359c-002b-4166-a519-755f89a631da',
+                'format': 'CSV',
+                'url': 'http://example.com/a',
+                }],
+            })
+        assert directory == '/out/data_set-1'
+        assert os.listdir(directory + '/data') == [
+            '59f9359c-002b-4166-a519-755f89a631da.csv']
 
 
 class TestResourceFilename(unittest.TestCase):
