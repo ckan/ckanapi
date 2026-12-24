@@ -68,7 +68,7 @@ def create_datapackage(record, base_path, stderr, apikey):
 
         # download the resource
         cres = \
-            create_resource(resource, filename, datapackage_dir, stderr, apikey)
+            create_resource(cres, filename, datapackage_dir, stderr, apikey)
         dres['path'] = 'data/' + filename
 
         populate_schema_from_datastore(cres, dres)

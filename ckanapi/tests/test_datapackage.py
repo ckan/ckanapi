@@ -3,6 +3,7 @@ from ckanapi.datapackage import (
     resource_filename, populate_schema_from_datastore)
 
 import unittest
+from unittest import mock
 from io import BytesIO
 import os
 from pyfakefs import fake_filesystem_unittest
@@ -245,6 +246,34 @@ class TestCreateDataPackage(fake_filesystem_unittest.TestCase):
                 u'format': u'PNG'}],
         }
         assert json_path == u'/test/test_dataset_00/datapackage.json'
+
+    def _create(self, record):
+        def get(url, **kwargs):
+            return mock.Mock(iter_content=lambda chunk_size: [url.encode()])
+        with mock.patch('ckanapi.datapackage.requests.get', get):
+            return create_datapackage(record, '/out', BytesIO(), None)
+
+    def test_each_resource_keeps_its_own_content(self):
+        fields = {'a': [{'id': 'x', 'type': 'text'}],
+                  'b': [{'id': 'y', 'type': 'numeric'}]}
+        _, datapackage, _ = self._create({
+            'name': 'dataset',
+            'resources': [{
+                'id': name,
+                'name': name,
+                'format': 'CSV',
+                'url': 'http://example.com/' + name,
+                'datastore_fields': fields[name],
+                } for name in ('a', 'b')]
+                + [{'id': 'c', 'format': 'API', 'url': 'http://example.com/api'}],
+            })
+
+        for name in ('a', 'b'):
+            with open('/out/dataset/data/%s.csv' % name) as out:
+                assert out.read() == 'http://example.com/' + name
+        assert [r['schema']['fields'] for r in datapackage['resources']] == [
+            [{'name': 'x', 'type': 'string'}],
+            [{'name': 'y', 'type': 'number'}]]
 
 
 class TestResourceFilename(unittest.TestCase):
